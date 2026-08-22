@@ -1,0 +1,44 @@
+{
+  "name": "NTP_Precision",
+  "version": "1.0.0",
+  "description": "Client NTP de précision (RFC 5905) : timestamps sub-seconde, compensation RTT, métriques offset/jitter et fuseaux horaires avec DST automatique",
+  "keywords": ["ntp", "precision", "rfc5905", "timestamp", "dst", "timezone", "rtt", "jitter", "esp8266", "esp32"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fo170/NTP_Precision.git"
+  },
+  "authors": [
+    {
+      "name": "Olivier FOURNET",
+      "email": "olivier.fournet@free.fr",
+      "url": "https://github.com/Fo170",
+      "maintainer": true
+    }
+  ],
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/Fo170/NTP_Precision",
+  "frameworks": "arduino",
+  "platforms": [
+    "espressif8266",
+    "espressif32",
+    "raspberrypi",
+    "atmelavr"
+  ],
+  "headers": "NTP_Precision.h",
+  "examples": [
+    {
+      "name": "Exemple NTP de précision",
+      "base": "exemple",
+      "files": ["src/main.cpp"]
+    }
+  ],
+  "export": {
+    "exclude": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "copilot-instructions.md",
+      "docs",
+      "tests"
+    ]
+  }
+}

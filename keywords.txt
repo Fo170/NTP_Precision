@@ -1,0 +1,22 @@
+#######################################
+# Syntax Coloring Map For NTP_Precision
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+
+NTP_Precision	KEYWORD1
+NTPTime	KEYWORD1
+DateTime	KEYWORD1
+TimezoneRule	KEYWORD1
+DSTRegion	KEYWORD1
+
+#######################################
+# Constants/Literals (KEYWORD2)
+#######################################
+
+NTPServers	KEYWORD2
+Timezone	KEYWORD2
+TimezoneRules	KEYWORD2
+LOCAL_TIMEZONE_RULE	KEYWORD2
