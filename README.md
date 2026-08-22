@@ -37,7 +37,7 @@ Librairie header-only publiée sur GitHub (org `Fo170`). Utiliser la **forme git
 ```ini
 # platformio.ini
 lib_deps =
-    https://github.com/Fo170/NTP_Precision.git
+    https://github.com/Fo170/NTP_Precision.git@^1.0.0
 ```
 
 Le fichier à inclure est unique :
