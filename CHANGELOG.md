@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-08-28
+### Corrigé
+- **Validation RFC 5905 §8 des réponses NTP** : `request()` acceptait n'importe quel paquet UDP ≥ 48 octets comme réponse valide. Une réponse **stratum 0** (*kiss-o'-death* / serveur non synchronisé, timestamps à zéro) faisait wrapper `sec - 2208988800UL` en `unsigned long` (~2,09e9 s) → offset aberrant ~3e8 s qui empoisonnait le filtre de gigue (~6-10 h pour s'effacer).
+- Ajout des tests : **stratum 1..15**, **écho d'origine T1** (octets 24..31 == 40..47), **bornes de cohérence** (`|offset| < 1 s`, `RTT < 1000 ms`) appliquées à partir de la 2ᵉ sync (`_clockSynced`) — à la 1ʳᵉ sync l'offset est l'époque absolue (~1,7e9 s), c'est normal — et **purge d'un jitter résiduel > 1 s**.
+- Une mesure rejetée ne modifie **ni le filtre de gigue ni l'ancre de l'horloge synthétique**.
+
 ## [1.0.0] - 2026-08-22
 ### Ajouté
 - Refonte en **librairie header-only** `NTP_Precision` (un seul `src/NTP_Precision.h`, tout en `inline`, sans `.cpp`).
@@ -10,5 +16,4 @@
 - Exemple reconstruit : le sketch est désormais dans `exemple/src/main.cpp` et la librairie est résolue via `lib_extra_dirs` (l'exemple ne compilait plus après la refonte).
 - Nettoyage de `exemple/platformio.ini` : suppression des dépendances inutilisées (`ESP8266HTTPUpdateServer`, `ArduinoJson`, `ESP8266WebServer`, `ESP8266mDNS`).
 
-### Sécurité
-- Identifiants WiFi (`__ssid__`/`__password__`) déplacés hors du dépôt dans le fichier partagé `_INCLUDE_/Arduino/connexions.h` — plus aucune donnée sensible dans le référentiel.
+

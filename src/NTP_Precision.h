@@ -1,5 +1,5 @@
 // ============================================================
-// Librairie NTP_Precision v1.0.0 (header-only)
+// Librairie NTP_Precision v1.0.1 (header-only)
 // Client NTP de précision (RFC 5905) : timestamps sub-seconde,
 // compensation RTT et fuseaux horaires avec gestion été/hiver (DST).
 // Auteur : Olivier FOURNET (Fo170) - Licence GPL-3.0-only
@@ -9,6 +9,17 @@
 //   - DateTime       : conversion timestamp <-> date/heure + formatage
 //   - TimezoneRule   : règle de fuseau avec DST (par région)
 //   - NTP_Precision  : client réseau NTP (UDP, résolution DNS, RTT)
+//
+// v1.0.1 — validation RFC 5905 §8 des réponses NTP : request() acceptait
+// n'importe quel paquet UDP >= 48 o comme réponse NTP valide, sans les
+// tests RFC 5905 §8. Une réponse stratum 0 (kiss-o'-death / serveur non
+// synchronisé, timestamps à zéro) faisait wrapper sec - 2208988800UL en
+// unsigned long (~2,09e9 s) -> offset aberrant ~3e8 s qui empoisonnait le
+// filtre de gigue (décroissance 1/16 par sync, ~6-10 h pour s'effacer).
+// Correctifs : validation stratum (1..15) + écho d'origine T1 (octets
+// 24..31 == 40..47) + bornes de cohérence (|offset| < 1 s, RTT < 1 s) +
+// purge _jitter > 1 s en une sync. Une mesure rejetée ne touche NI le
+// filtre de gigue NI l'ancre d'horloge synthétique.
 // ============================================================
 
 #include <Arduino.h>
@@ -735,7 +746,25 @@ private:
         unsigned long time_received = millis();
         result.roundTripMs = time_received - time_sent;
 
+        // Sauvegarde du Transmit T1 écrit en 40..47 (écho d'origine pour la
+        // validation RFC 5905 §8) avant que le read n'écrase le buffer.
+        byte t1Echo[8];
+        memcpy(t1Echo, &_packetBuffer[40], 8);
+
         _udp.read(_packetBuffer, NTP_PACKET_SIZE);
+
+        // ---------- Validation RFC 5905 §8 (patch LOCAL) ----------
+        // Stratum : 1..15 obligatoire. Stratum 0 = kiss-o'-death / serveur non
+        // synchronisé -> timestamps à zéro qui, décodés en unsigned long
+        // (sec - 2208988800UL), wrappent à ~2,09e9 s et produisent un offset
+        // aberrant qui empoisonnerait le filtre de gigue et l'ancre d'horloge.
+        // Écho d'origine : les octets 24..31 doivent renvoyer exactement le
+        // Transmit T1 écrit en 40..47 -> rejette les paquets étrangers ou
+        // périmés (réponses de requêtes précédentes).
+        if (_packetBuffer[1] < 1 || _packetBuffer[1] > 15 ||
+            memcmp(&_packetBuffer[24], t1Echo, 8) != 0) {
+          continue;
+        }
 
         // ---------- Lecture des 4 timestamps de la réponse ----------
         // RFC 5905 : la réponse contient Origin (T1, echo de notre
@@ -755,6 +784,19 @@ private:
         double offset = ((t2 - t1) + (t3 - t4)) / 2.0;
         double rttPrecise = (t4 - t1) - (t3 - t2);
         double oneWayDelayMs = (rttPrecise / 2.0) * 1000.0;
+
+        // ---------- Bornes de cohérence (patch LOCAL) ----------
+        // Une mesure hors de ces plages est aberrante (réponse parasite,
+        // réseau très instable) : on l'ignore pour ne pas toucher au filtre
+        // de gigue ni à l'ancre de l'horloge synthétique.
+        // ⚠️ Uniquement à partir de la 2ème sync (_clockSynced) : à la 1ère
+        // sync l'horloge synthétique n'est pas ancrée (t1 = t4 = 0) et
+        // l'offset est l'époque absolue (~1,7e9 s) — c'est NORMAL et c'est
+        // ce qui sert à ancrer l'horloge (result.offset forcé à 0, filtre
+        // de gigue non alimenté).
+        if (_clockSynced && (fabs(offset) > 1.0 || result.roundTripMs > 1000)) {
+          continue;
+        }
 
         // ---------- Secondes / fraction brutes (compat) ----------
         // Le timestamp serveur T3 reste décodé en secondes + fraction
@@ -796,6 +838,11 @@ private:
             _lastOffset = offset;
             _offsetSeeded = true;
           }
+
+          // Sécurité (patch LOCAL) : purge d'un jitter résiduel aberrant en
+          // une seule sync. Vu les bornes ci-dessus (|offset| < 1 s), le
+          // jitter légitime ne peut pas dépasser ~2 s.
+          if (_jitter > 1.0) _jitter = 0.0;
         }
 
         result.seconds = seconds;

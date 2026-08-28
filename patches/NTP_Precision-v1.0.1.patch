@@ -1,0 +1,157 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f713ef3..211ff60 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,11 @@
+ # Changelog
+ 
++## [1.0.1] - 2026-08-28
++### Corrigé
++- **Validation RFC 5905 §8 des réponses NTP** : `request()` acceptait n'importe quel paquet UDP ≥ 48 octets comme réponse valide. Une réponse **stratum 0** (*kiss-o'-death* / serveur non synchronisé, timestamps à zéro) faisait wrapper `sec - 2208988800UL` en `unsigned long` (~2,09e9 s) → offset aberrant ~3e8 s qui empoisonnait le filtre de gigue (~6-10 h pour s'effacer).
++- Ajout des tests : **stratum 1..15**, **écho d'origine T1** (octets 24..31 == 40..47), **bornes de cohérence** (`|offset| < 1 s`, `RTT < 1000 ms`) appliquées à partir de la 2ᵉ sync (`_clockSynced`), et **purge d'un jitter résiduel > 1 s**.
++- Une mesure rejetée ne modifie **ni le filtre de gigue ni l'ancre de l'horloge synthétique**.
++
+ ## [1.0.0] - 2026-08-22
+ ### Ajouté
+ - Refonte en **librairie header-only** `NTP_Precision` (un seul `src/NTP_Precision.h`, tout en `inline`, sans `.cpp`).
+diff --git a/README.md b/README.md
+index 236688c..6bc3254 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # NTP_Precision — Client NTP de précision multi-plateforme
+ 
+-*Version 1.0.0 — GPL-3.0-only — Auteur : Olivier FOURNET (Fo170)*
++*Version 1.0.1 — GPL-3.0-only — Auteur : Olivier FOURNET (Fo170)*
+ 
+ Librairie **header-only** (Arduino / PlatformIO) implémentant un client NTP **RFC 5905** de précision : timestamps sub-seconde, compensation du délai réseau, métriques de stabilité (offset, jitter, RTT précis) et fuseaux horaires avec gestion automatique de l'heure d'été/hiver (DST). Supporte les cores WiFi (ESP8266, ESP32, RP2040/Pico W) et les plateformes Ethernet (AVR + shield, …).
+ 
+@@ -37,7 +37,7 @@ Librairie header-only publiée sur GitHub (org `Fo170`). Utiliser la **forme git
+ ```ini
+ # platformio.ini
+ lib_deps =
+-    https://github.com/Fo170/NTP_Precision.git@^1.0.0
++    https://github.com/Fo170/NTP_Precision.git@^1.0.1
+ ```
+ 
+ Le fichier à inclure est unique :
+@@ -222,6 +222,8 @@ Détails du test matériel ESP32 :
+ 
+ > ⚠️ Un bug de jitter (valeurs énormes) a été détecté puis corrigé : le **1er échantillon** (horloge non ancrée) biaisait la référence d'offset et le filtre. Depuis la correction, le 1er sync pose la baseline (`offset` affiché à 0), le 2ᵉ pose la référence, le filtre s'applique ensuite — vérifier ce comportement après tout changement du code d'ancrage.
+ 
++> 🔒 **v1.0.1 — validation RFC 5905 §8** : `request()` acceptait n'importe quel paquet UDP ≥ 48 octets comme réponse valide ; une réponse **stratum 0** (*kiss-o'-death*, timestamps à zéro) produisait un offset aberrant (~3e8 s) qui empoisonnait le filtre de gigue pendant des heures. Depuis : **stratum 1..15** obligatoire, **écho d'origine T1** (octets 24..31 == 40..47), **bornes de cohérence** (`|offset| < 1 s`, RTT < 1 s) à partir de la 2ᵉ sync, et **purge d'un jitter résiduel > 1 s**. Une mesure rejetée ne touche ni la gigue ni l'ancre d'horloge.
++
+ Le déroulé attendu sur console série : connexion WiFi → test de 4 serveurs (Google, Cloudflare, fr.pool, OBSPM) → timestamp Unix sub-seconde → métriques RFC 5905 (transit, offset, jitter) → conversions GMT/local et multi-fuseaux (DST) → Méthodes 2–4 (résolution DNS, `getUnixSeconds`, horloge synthétique, `syncBest`).
+ 
+ > Le comportement sur le matériel (RTT réels, offsets, jitter) dépend du réseau ; vérifier la stabilité sur plusieurs cycles (`loop()` toutes les 30 s).
+diff --git a/library.json b/library.json
+index 88b8069..179a439 100644
+--- a/library.json
++++ b/library.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "NTP_Precision",
+-  "version": "1.0.0",
++  "version": "1.0.1",
+   "description": "Client NTP de précision (RFC 5905) : timestamps sub-seconde, compensation RTT, métriques offset/jitter et fuseaux horaires avec DST automatique",
+   "keywords": ["ntp", "precision", "rfc5905", "timestamp", "dst", "timezone", "rtt", "jitter", "esp8266", "esp32"],
+   "repository": {
+diff --git a/library.properties b/library.properties
+index c56d7bc..636fb84 100644
+--- a/library.properties
++++ b/library.properties
+@@ -1,5 +1,5 @@
+ name=NTP_Precision
+-version=1.0.0
++version=1.0.1
+ author=Olivier FOURNET
+ maintainer=Olivier FOURNET <olivier.fournet@free.fr>
+ sentence=Client NTP de précision (RFC 5905) pour Arduino/ESP
+diff --git a/src/NTP_Precision.h b/src/NTP_Precision.h
+index 7496cbd..8962074 100644
+--- a/src/NTP_Precision.h
++++ b/src/NTP_Precision.h
+@@ -1,5 +1,5 @@
+ // ============================================================
+-// Librairie NTP_Precision v1.0.0 (header-only)
++// Librairie NTP_Precision v1.0.1 (header-only)
+ // Client NTP de précision (RFC 5905) : timestamps sub-seconde,
+ // compensation RTT et fuseaux horaires avec gestion été/hiver (DST).
+ // Auteur : Olivier FOURNET (Fo170) - Licence GPL-3.0-only
+@@ -9,6 +9,17 @@
+ //   - DateTime       : conversion timestamp <-> date/heure + formatage
+ //   - TimezoneRule   : règle de fuseau avec DST (par région)
+ //   - NTP_Precision  : client réseau NTP (UDP, résolution DNS, RTT)
++//
++// v1.0.1 — validation RFC 5905 §8 des réponses NTP : request() acceptait
++// n'importe quel paquet UDP >= 48 o comme réponse NTP valide, sans les
++// tests RFC 5905 §8. Une réponse stratum 0 (kiss-o'-death / serveur non
++// synchronisé, timestamps à zéro) faisait wrapper sec - 2208988800UL en
++// unsigned long (~2,09e9 s) -> offset aberrant ~3e8 s qui empoisonnait le
++// filtre de gigue (décroissance 1/16 par sync, ~6-10 h pour s'effacer).
++// Correctifs : validation stratum (1..15) + écho d'origine T1 (octets
++// 24..31 == 40..47) + bornes de cohérence (|offset| < 1 s, RTT < 1 s) +
++// purge _jitter > 1 s en une sync. Une mesure rejetée ne touche NI le
++// filtre de gigue NI l'ancre d'horloge synthétique.
+ // ============================================================
+ 
+ #include <Arduino.h>
+@@ -735,8 +746,26 @@ private:
+         unsigned long time_received = millis();
+         result.roundTripMs = time_received - time_sent;
+ 
++        // Sauvegarde du Transmit T1 écrit en 40..47 (écho d'origine pour la
++        // validation RFC 5905 §8) avant que le read n'écrase le buffer.
++        byte t1Echo[8];
++        memcpy(t1Echo, &_packetBuffer[40], 8);
++
+         _udp.read(_packetBuffer, NTP_PACKET_SIZE);
+ 
++        // ---------- Validation RFC 5905 §8 (patch LOCAL) ----------
++        // Stratum : 1..15 obligatoire. Stratum 0 = kiss-o'-death / serveur non
++        // synchronisé -> timestamps à zéro qui, décodés en unsigned long
++        // (sec - 2208988800UL), wrappent à ~2,09e9 s et produisent un offset
++        // aberrant qui empoisonnerait le filtre de gigue et l'ancre d'horloge.
++        // Écho d'origine : les octets 24..31 doivent renvoyer exactement le
++        // Transmit T1 écrit en 40..47 -> rejette les paquets étrangers ou
++        // périmés (réponses de requêtes précédentes).
++        if (_packetBuffer[1] < 1 || _packetBuffer[1] > 15 ||
++            memcmp(&_packetBuffer[24], t1Echo, 8) != 0) {
++          continue;
++        }
++
+         // ---------- Lecture des 4 timestamps de la réponse ----------
+         // RFC 5905 : la réponse contient Origin (T1, echo de notre
+         // Transmit), Receive (T2, réception côté serveur) et Transmit
+@@ -756,6 +785,19 @@ private:
+         double rttPrecise = (t4 - t1) - (t3 - t2);
+         double oneWayDelayMs = (rttPrecise / 2.0) * 1000.0;
+ 
++        // ---------- Bornes de cohérence (patch LOCAL) ----------
++        // Une mesure hors de ces plages est aberrante (réponse parasite,
++        // réseau très instable) : on l'ignore pour ne pas toucher au filtre
++        // de gigue ni à l'ancre de l'horloge synthétique.
++        // ⚠️ Uniquement à partir de la 2ème sync (_clockSynced) : à la 1ère
++        // sync l'horloge synthétique n'est pas ancrée (t1 = t4 = 0) et
++        // l'offset est l'époque absolue (~1,7e9 s) — c'est NORMAL et c'est
++        // ce qui sert à ancrer l'horloge (result.offset forcé à 0, filtre
++        // de gigue non alimenté).
++        if (_clockSynced && (fabs(offset) > 1.0 || result.roundTripMs > 1000)) {
++          continue;
++        }
++
+         // ---------- Secondes / fraction brutes (compat) ----------
+         // Le timestamp serveur T3 reste décodé en secondes + fraction
+         // (big-endian) pour conserver les champs seconds/fraction.
+@@ -796,6 +838,11 @@ private:
+             _lastOffset = offset;
+             _offsetSeeded = true;
+           }
++
++          // Sécurité (patch LOCAL) : purge d'un jitter résiduel aberrant en
++          // une seule sync. Vu les bornes ci-dessus (|offset| < 1 s), le
++          // jitter légitime ne peut pas dépasser ~2 s.
++          if (_jitter > 1.0) _jitter = 0.0;
+         }
+ 
+         result.seconds = seconds;

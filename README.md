@@ -1,6 +1,6 @@
 # NTP_Precision — Client NTP de précision multi-plateforme
 
-*Version 1.0.0 — GPL-3.0-only — Auteur : Olivier FOURNET (Fo170)*
+*Version 1.0.1 — GPL-3.0-only — Auteur : Olivier FOURNET (Fo170)*
 
 Librairie **header-only** (Arduino / PlatformIO) implémentant un client NTP **RFC 5905** de précision : timestamps sub-seconde, compensation du délai réseau, métriques de stabilité (offset, jitter, RTT précis) et fuseaux horaires avec gestion automatique de l'heure d'été/hiver (DST). Supporte les cores WiFi (ESP8266, ESP32, RP2040/Pico W) et les plateformes Ethernet (AVR + shield, …).
 
@@ -37,7 +37,7 @@ Librairie header-only publiée sur GitHub (org `Fo170`). Utiliser la **forme git
 ```ini
 # platformio.ini
 lib_deps =
-    https://github.com/Fo170/NTP_Precision.git@^1.0.0
+    https://github.com/Fo170/NTP_Precision.git@^1.0.1
 ```
 
 Le fichier à inclure est unique :
@@ -233,3 +233,8 @@ Le déroulé attendu sur console série : connexion WiFi → test de 4 serveurs 
 - Le jitter est un estimateur global côté client (mélange les serveurs s'ils sont interrogés en alternance) — pour une évaluation par serveur, garder un `NTP_Precision` dédié par cible.
 - Sur plateforme **Ethernet**, `Ethernet.begin(...)` (DHCP) doit être appelé avant toute `sync()`/`resolveHost()` pour la résolution DNS.
 - Les macros `DST_*` de la toolchain Xtensa (`sys/time.h`) imposent les noms d'enum `DST_REGION_*` — ne pas les renommer.
+- Ne modifie **pas** l'horloge système : `configTzTime()` reste nécessaire pour le TLS (certificats). L'horloge synthétique interne sert uniquement à la précision.
+
+## 10. Évolutions
+
+L'historique complet des versions (v1.0.1, v1.0.0, …) est détaillé dans le fichier **[CHANGELOG.md](CHANGELOG.md)**.
