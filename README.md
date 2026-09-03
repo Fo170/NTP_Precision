@@ -235,6 +235,16 @@ Le déroulé attendu sur console série : connexion WiFi → test de 4 serveurs 
 - Les macros `DST_*` de la toolchain Xtensa (`sys/time.h`) imposent les noms d'enum `DST_REGION_*` — ne pas les renommer.
 - Ne modifie **pas** l'horloge système : `configTzTime()` reste nécessaire pour le TLS (certificats). L'horloge synthétique interne sert uniquement à la précision.
 
-## 10. Évolutions
+## 10. Correctif v1.0.1 — validation RFC 5905 §8 des réponses NTP
+
+> **Bug** : `request()` acceptait **n'importe quel paquet UDP ≥ 48 o** comme réponse NTP valide, sans les tests RFC 5905 §8. Une réponse **stratum 0** (kiss-o'-death / serveur non synchronisé, timestamps à zéro) faisait wrapper `sec − 2208988800UL` en unsigned long (~2,09e9 s) → **offset aberrant ~3e8 s** qui empoisonnait le filtre de gigue (décroissance 1/16 par sync, ~6-10 h pour s'effacer — jitter affiché en milliards de ms).
+
+> **Correctifs** :
+> - **Validation stratum (1..15)** : refuse le stratum 0 (kiss-o'-death).
+> - **Écho d'origine T1** : octets 24..31 == 40..47 (le paquet doit répondre à notre requête).
+> - **Bornes de cohérence** : `|offset| < 1 s` et RTT < 1000 ms, appliquées **à partir de la 2ᵉ sync** (`_clockSynced`) — à la 1ʳᵉ sync l'offset est l'époque absolue ~1,7e9 s (normal, c'est elle qui ancre l'horloge synthétique ; `result.offset` forcé à 0).
+> - **Purge `_jitter` > 1 s en une sync** — une mesure rejetée ne touche **ni** le filtre de gigue **ni** l'ancre d'horloge.
+
+## 11. Évolutions
 
 L'historique complet des versions (v1.0.1, v1.0.0, …) est détaillé dans le fichier **[CHANGELOG.md](CHANGELOG.md)**.
