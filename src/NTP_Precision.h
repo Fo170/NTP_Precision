@@ -1,5 +1,5 @@
 // Version de la librairie (source UNIQUE — agrégée par liste_lib.h)
-#define __NTP_PRECISION_H_VERSION__ "1.0.1"
+#define __NTP_PRECISION_H_VERSION__ "1.0.2"
 
 // ============================================================
 // Librairie NTP_Precision v1.0.1 (header-only)

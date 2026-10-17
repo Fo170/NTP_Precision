@@ -1,6 +1,6 @@
 {
   "name": "NTP_Precision",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Client NTP de précision (RFC 5905) : timestamps sub-seconde, compensation RTT, métriques offset/jitter et fuseaux horaires avec DST automatique",
   "keywords": ["ntp", "precision", "rfc5905", "timestamp", "dst", "timezone", "rtt", "jitter", "esp8266", "esp32"],
   "repository": {

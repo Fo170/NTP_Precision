@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.2] - 2026-10-17
+
+### ✨ Added — macro de version `__<LIB>_H_VERSION__`
+
+Chaque header déclare désormais sa version via une macro préprocesseur,
+source **unique** (un projet hôte peut l'agréger, ex. page `/version`).
+
+### 🏷️ Divers
+
+- Version `1.0.1` → `1.0.2` (`library.json` + `library.properties`)
+
+---
+
 ## [1.0.1] - 2026-08-28
 ### Corrigé
 - **Validation RFC 5905 §8 des réponses NTP** : `request()` acceptait n'importe quel paquet UDP ≥ 48 octets comme réponse valide. Une réponse **stratum 0** (*kiss-o'-death* / serveur non synchronisé, timestamps à zéro) faisait wrapper `sec - 2208988800UL` en `unsigned long` (~2,09e9 s) → offset aberrant ~3e8 s qui empoisonnait le filtre de gigue (~6-10 h pour s'effacer).
