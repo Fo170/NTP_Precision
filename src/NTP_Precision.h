@@ -1,8 +1,11 @@
+#ifndef NTP_PRECISION_H
+#define NTP_PRECISION_H
+
 // Version de la librairie (source UNIQUE — agrégée par liste_lib.h)
-#define __NTP_PRECISION_H_VERSION__ "1.0.2"
+#define __NTP_PRECISION_H_VERSION__ "1.0.3"
 
 // ============================================================
-// Librairie NTP_Precision v1.0.1 (header-only)
+// Librairie NTP_Precision v1.0.3 (header-only)
 // Client NTP de précision (RFC 5905) : timestamps sub-seconde,
 // compensation RTT et fuseaux horaires avec gestion été/hiver (DST).
 // Auteur : Olivier FOURNET (Fo170) - Licence GPL-3.0-only
@@ -1104,3 +1107,5 @@ public:
 
 // Variable globale pour la zone locale (modifiable)
 TimezoneRule LOCAL_TIMEZONE_RULE = TimezoneRules::EUROPE_PARIS;
+
+#endif // NTP_PRECISION_H

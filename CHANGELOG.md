@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.3] - 2026-10-30
+
+### 🐛 Fixed — garde d'inclusion manquante
+
+`NTP_Precision.h` n'avait aucune garde d'inclusion : une double inclusion
+(ou une inclusion depuis deux unités de traduction) provoquait des erreurs
+de redéfinition (`NTPTime`, `DateTime`, `TimezoneRule`, `NTP_Precision`,
+`LOCAL_TIMEZONE_RULE`).
+
+Ajout de la garde classique `#ifndef NTP_PRECISION_H` / `#define NTP_PRECISION_H`
+… `#endif // NTP_PRECISION_H`, alignée sur les autres librairies `Fo170/*`.
+Le corps du fichier est inchangé (vérifié par comparaison du prétraitement).
+
+### 🏷️ Divers
+
+- Version `1.0.2` → `1.0.3` (`library.json` + `library.properties`)
+
+---
+
 ## [1.0.2] - 2026-10-17
 
 ### ✨ Added — macro de version `__<LIB>_H_VERSION__`

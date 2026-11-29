@@ -1,6 +1,6 @@
 # NTP_Precision — Client NTP de précision multi-plateforme
 
-*Version 1.0.1 — GPL-3.0-only — Auteur : Olivier FOURNET (Fo170)*
+*Version 1.0.3 — GPL-3.0-only — Auteur : Olivier FOURNET (Fo170)*
 
 Librairie **header-only** (Arduino / PlatformIO) implémentant un client NTP **RFC 5905** de précision : timestamps sub-seconde, compensation du délai réseau, métriques de stabilité (offset, jitter, RTT précis) et fuseaux horaires avec gestion automatique de l'heure d'été/hiver (DST). Supporte les cores WiFi (ESP8266, ESP32, RP2040/Pico W) et les plateformes Ethernet (AVR + shield, …).
 
@@ -37,7 +37,7 @@ Librairie header-only publiée sur GitHub (org `Fo170`). Utiliser la **forme git
 ```ini
 # platformio.ini
 lib_deps =
-    https://github.com/Fo170/NTP_Precision.git@^1.0.1
+    https://github.com/Fo170/NTP_Precision.git@1.0.3
 ```
 
 Le fichier à inclure est unique :
@@ -245,6 +245,16 @@ Le déroulé attendu sur console série : connexion WiFi → test de 4 serveurs 
 > - **Bornes de cohérence** : `|offset| < 1 s` et RTT < 1000 ms, appliquées **à partir de la 2ᵉ sync** (`_clockSynced`) — à la 1ʳᵉ sync l'offset est l'époque absolue ~1,7e9 s (normal, c'est elle qui ancre l'horloge synthétique ; `result.offset` forcé à 0).
 > - **Purge `_jitter` > 1 s en une sync** — une mesure rejetée ne touche **ni** le filtre de gigue **ni** l'ancre d'horloge.
 
-## 11. Évolutions
+## 11. Correctif v1.0.3 — garde d'inclusion manquante
 
-L'historique complet des versions (v1.0.1, v1.0.0, …) est détaillé dans le fichier **[CHANGELOG.md](CHANGELOG.md)**.
+> **Bug** : `NTP_Precision.h` n'avait **aucune garde d'inclusion**. Conséquences :
+> - **double inclusion dans la même unité de traduction** → `redefinition of 'NTPTime' / 'DateTime' / 'TimezoneRule' / 'NTP_Precision'` ;
+> - **inclusion depuis deux unités de traduction** → `multiple definition of 'LOCAL_TIMEZONE_RULE'` à l'édition de liens (c'est une globale à linkage **externe**, définie en fin de fichier).
+
+> **Correctif** : garde classique `#ifndef NTP_PRECISION_H` / `#define NTP_PRECISION_H` … `#endif // NTP_PRECISION_H`, alignée sur les autres librairies `Fo170/*`. **Le corps du fichier est inchangé.**
+
+> **Portée** : aucune pour un projet à une seule unité de compilation (le cas le plus courant) ; le correctif rend le header utilisable depuis plusieurs `.cpp` — même piège que `CompileDateHeure.h`, qui doit pour sa part rester dans une seule unité.
+
+## 12. Évolutions
+
+L'historique complet des versions (v1.0.3, v1.0.2, v1.0.1, v1.0.0, …) est détaillé dans le fichier **[CHANGELOG.md](CHANGELOG.md)**.
